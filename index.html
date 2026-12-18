@@ -5,6 +5,8 @@
 <title>ค่าจ้างและประเมินพี่แหม่ม</title>
 <meta name="claude:search" content="หน้าเว็บสีขาวอ่านง่ายสำหรับติดตามค่าจ้างผู้ดูแลผู้ป่วย จ่ายรายสัปดาห์วันละ 450 บาทช่วงทดลองงาน 3 เดือน มีปุ่มกดว่าจ่ายแล้ว แนบสลิปโอนเงิน แนบไฟล์สัญญาที่เซ็นแล้ว หน้าประเมินผลครบ 3 เดือน และตารางเงินเดือน 16,000 บาทหลังผ่าน">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
 :root{color-scheme:light;--bd:#e5e7eb;--tx:#111827;--mut:#6b7280;--ok:#16a34a;--okbg:#dcfce7;--ac:#2563eb;--acbg:#eff6ff;--bad:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -67,6 +69,7 @@ input:disabled,textarea:disabled,select:disabled{background:#f9fafb;color:var(--
 .slip{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);vertical-align:middle}
 .up{position:relative;display:inline-block;min-height:0;padding:8px 14px;font-size:14px;color:var(--ac);border-color:var(--ac);cursor:pointer}
 .fi{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px}.lb img{max-width:100%;max-height:100%}
 .err{color:var(--bad);font-size:14px;margin-top:6px}
 .fr2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bd);font-size:15px}
 .fr2 a{color:var(--ac);word-break:break-all}
@@ -125,23 +128,31 @@ function push(){tm=null;if(busy){tm=setTimeout(push,400);return}busy=true;
 function applyRemote(d){if(tm||busy)return;var a=document.activeElement;if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")){rem=d;return}
   S=Object.assign({rate:450,sal:16000,m:{},wd:{},dn:{},dx:{}},JSON.parse(JSON.stringify(d)));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}checkAuto();renderLock();render()}
 document.addEventListener("focusout",function(){setTimeout(function(){var a=document.activeElement;if(rem&&!tm&&!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))){var d=rem;rem=null;applyRemote(d)}},50)});
-(async function(){
+var FDB=null,FC={};
+(function(){
   try{
-    if(typeof claude==="undefined"||!claude.use){setSync("\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e43\u0e19\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e19\u0e35\u0e49\u0e40\u0e17\u0e48\u0e32\u0e19\u0e31\u0e49\u0e19");return}
-    var db=await claude.use("db");
-    if(!db){setSync("\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e43\u0e19\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e19\u0e35\u0e49\u0e40\u0e17\u0e48\u0e32\u0e19\u0e31\u0e49\u0e19");return}
-    setSync("\u0e01\u0e33\u0e25\u0e31\u0e07\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e48\u0e27\u0e21\u0e01\u0e31\u0e19...");
-    var t10=setTimeout(function(){if(!synced)setSync("\u0e22\u0e31\u0e07\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e44\u0e21\u0e48\u0e44\u0e14\u0e49 \u0e0a\u0e31\u0e48\u0e27\u0e04\u0e23\u0e32\u0e27\u0e43\u0e0a\u0e49\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e43\u0e19\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e19\u0e35\u0e49")},10000);
-    var ref=db.doc("tracker/main");
+    if(typeof firebase==="undefined"){setSync("บันทึกในเครื่องนี้เท่านั้น (โหลดระบบเชื่อมข้อมูลไม่ได้)");return}
+    firebase.initializeApp({apiKey:"AIzaSyAHydPjqVFBA5MtFBEDT-YoSRGKCrsJiD4",authDomain:"dad-caregiver.firebaseapp.com",projectId:"dad-caregiver",storageBucket:"dad-caregiver.firebasestorage.app",messagingSenderId:"1022533211927",appId:"1:1022533211927:web:98a9517875e8f2d0a54952"});
+    FDB=firebase.firestore();
+    setSync("กำลังเชื่อมข้อมูลร่วมกัน...");
+    var t10=setTimeout(function(){if(!synced)setSync("ยังเชื่อมไม่ได้ ชั่วคราวใช้ข้อมูลในเครื่องนี้")},10000);
+    var ref=FDB.doc("tracker/main");
     ref.onSnapshot(function(snap){
       if(snap.metadata&&snap.metadata.hasPendingWrites)return;
       if(snap.metadata&&snap.metadata.fromCache)return;
       clearTimeout(t10);
-      if(!snap.exists){dbRef=ref;synced=true;if(JSON.stringify(S)!==DEF)push();else setSync("\ud83d\udfe2 \u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e48\u0e27\u0e21\u0e01\u0e31\u0e19\u0e41\u0e25\u0e49\u0e27");return}
-      dbRef=ref;synced=true;setSync("\ud83d\udfe2 \u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e48\u0e27\u0e21\u0e01\u0e31\u0e19\u0e41\u0e25\u0e49\u0e27");applyRemote(snap.data());
-    },function(){setSync("\u0e22\u0e31\u0e07\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e44\u0e21\u0e48\u0e44\u0e14\u0e49 \u0e0a\u0e31\u0e48\u0e27\u0e04\u0e23\u0e32\u0e27\u0e43\u0e0a\u0e49\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e43\u0e19\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e19\u0e35\u0e49")});
-  }catch(e){setSync("\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e43\u0e19\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e19\u0e35\u0e49\u0e40\u0e17\u0e48\u0e32\u0e19\u0e31\u0e49\u0e19")}
+      if(!snap.exists){dbRef=ref;synced=true;if(JSON.stringify(S)!==DEF)push();else setSync("🟢 เชื่อมข้อมูลร่วมกันแล้ว");return}
+      dbRef=ref;synced=true;setSync("🟢 เชื่อมข้อมูลร่วมกันแล้ว");applyRemote(snap.data());
+    },function(e){setSync(e&&e.code==="permission-denied"?"🔒 ฐานข้อมูลยังไม่เปิดสิทธิ์ (ตรวจว่ากด Publish กฎใน Firebase แล้ว)":"ยังเชื่อมไม่ได้ ชั่วคราวใช้ข้อมูลในเครื่องนี้")});
+  }catch(e){setSync("บันทึกในเครื่องนี้เท่านั้น")}
 })();
+function ld(id){if(FC[id])return Promise.resolve(FC[id]);if(!FDB)return Promise.resolve("");return FDB.doc("files/"+id).get().then(function(sn){if(sn.exists){FC[id]=sn.data().data}return FC[id]||""},function(){return ""})}
+function hyd(){document.querySelectorAll("img[data-bid]").forEach(function(im){ld(im.dataset.bid).then(function(d){if(d)im.src=d})})}
+function dBlob(d){var p=d.split(","),mt=(p[0].match(/:(.*?);/)||[0,"application/octet-stream"])[1],bin=atob(p[1]),k=bin.length,u=new Uint8Array(k);while(k--)u[k]=bin.charCodeAt(k);return new Blob([u],{type:mt})}
+document.addEventListener("click",function(ev){var a=ev.target.closest&&ev.target.closest("a[data-view]");if(!a)return;ev.preventDefault();
+  ld(a.dataset.view).then(function(d){if(!d)return;
+    if(/^data:image\//.test(d)){var o=document.createElement("div");o.className="lb";o.innerHTML='<img alt="">';o.firstChild.src=d;o.onclick=function(){o.remove()};document.body.appendChild(o)}
+    else window.open(URL.createObjectURL(dBlob(d)),"_blank")})});
 var TH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 function fmt(d){return d.getDate()+" "+TH[d.getMonth()]+" "+(d.getFullYear()+543)}
 function sh(d){return d.getDate()+" "+TH[d.getMonth()]}
@@ -161,7 +172,7 @@ function amt(i){var a=g("w"+i).actual;return a!==undefined&&a!==""?Number(a):wk(
 function shrink(f){return new Promise(function(res){
   if(!/^image\//.test(f.type)||f.type==="image/svg+xml")return res(f);
   var im=new Image(),u=URL.createObjectURL(f);
-  im.onload=function(){var s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){res(b||f)},"image/jpeg",.82)};
+  im.onload=function(){var s=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){res(b||f)},"image/jpeg",.75)};
   im.onerror=function(){URL.revokeObjectURL(u);res(f)};im.src=u})}
 function up(files,kind,key){
   if(!AS||!files.length)return;UPL=key;MSGU="";render();
@@ -173,17 +184,17 @@ function up(files,kind,key){
   p.catch(function(e){MSGU="แนบไฟล์ไม่สำเร็จ: "+((e&&e.message)||"ลองใหม่อีกครั้ง")}).then(function(){save();UPL="";render()})}
 function errH(){return MSGU&&!UPL?'<div class="err">'+esc(MSGU)+'</div>':''}
 function slipH(k,m){var h="";
-  if(m.slip)h+='<div class="f"><span>สลิปโอน (กดดูขยาย)</span><span><a href="/_blob/'+esc(m.slip)+'" target="_blank" rel="noopener"><img class="slip" src="/_blob/'+esc(m.slip)+'" alt="สลิปโอน"></a>'+(EDIT?'<button class="mini" data-sdel="'+k+'">'+(PD===k?"กดอีกครั้งเพื่อลบ":"ลบ")+'</button>':'')+'</span></div>';
+  if(m.slip)h+='<div class="f"><span>สลิปโอน (กดดูขยาย)</span><span><a href="#" data-view="'+esc(m.slip)+'"><img class="slip" data-bid="'+esc(m.slip)+'" alt="สลิปโอน"></a>'+(EDIT?'<button class="mini" data-sdel="'+k+'">'+(PD===k?"กดอีกครั้งเพื่อลบ":"ลบ")+'</button>':'')+'</span></div>';
   if(EDIT&&AS)h+='<div class="f"><span></span><label class="pill up">'+(UPL===k?"กำลังอัปโหลด...":m.slip?"เปลี่ยนสลิป":"แนบสลิปโอน")+'<input class="fi" type="file" accept="image/*" data-slip="'+k+'"></label></div>';
-  else if(EDIT)h+='<div class="t2" style="margin-top:8px">บัญชีนี้แนบไฟล์ไม่ได้ (ต้องเป็นเจ้าของหรือผู้แก้ไขของหน้านี้)</div>';
+  else if(EDIT)h+='<div class="t2" style="margin-top:8px">ยังแนบไฟล์ไม่ได้ (ระบบเชื่อมข้อมูลยังไม่พร้อม)</div>';
   else if(!m.slip)h+='<div class="t2" style="margin-top:8px">ยังไม่มีสลิป</div>';
   return h+(UPL===k||!UPL?errH():"")}
 function cfH(){var L=S.cf||[],h='<div class="it"><h2>ไฟล์สัญญาที่เซ็นแล้ว</h2>';
   if(!L.length)h+='<div class="t2">ยังไม่ได้แนบ</div>';
   L.forEach(function(x){var img=/^image\//.test(x.type);
-    h+='<div class="fr2"><a href="/_blob/'+esc(x.id)+'" target="_blank" rel="noopener">'+(img?'<img class="slip" src="/_blob/'+esc(x.id)+'" alt=""> ':'📄 ')+esc(x.name)+'</a>'+(EDIT?'<button class="mini" data-cdel="'+esc(x.id)+'">'+(PD===x.id?"กดอีกครั้งเพื่อลบ":"ลบ")+'</button>':'')+'</div>'});
-  if(EDIT&&AS)h+='<div style="margin-top:10px"><label class="pill up">'+(UPL==="cf"?"กำลังอัปโหลด...":"แนบไฟล์สัญญา (รูปหรือ PDF หลายไฟล์ได้)")+'<input class="fi" type="file" accept="image/*,application/pdf" multiple data-cf="1"></label></div>';
-  else if(EDIT)h+='<div class="t2" style="margin-top:8px">บัญชีนี้แนบไฟล์ไม่ได้ (ต้องเป็นเจ้าของหรือผู้แก้ไขของหน้านี้)</div>';
+    h+='<div class="fr2"><a href="#" data-view="'+esc(x.id)+'">'+(img?'<img class="slip" data-bid="'+esc(x.id)+'" alt=""> ':'📄 ')+esc(x.name)+'</a>'+(EDIT?'<button class="mini" data-cdel="'+esc(x.id)+'">'+(PD===x.id?"กดอีกครั้งเพื่อลบ":"ลบ")+'</button>':'')+'</div>'});
+  if(EDIT&&AS)h+='<div style="margin-top:10px"><label class="pill up">'+(UPL==="cf"?"กำลังอัปโหลด...":"แนบไฟล์สัญญา (ถ่ายรูปทีละหน้า หรือ PDF เล็กๆ)")+'<input class="fi" type="file" accept="image/*,application/pdf" multiple data-cf="1"></label></div>';
+  else if(EDIT)h+='<div class="t2" style="margin-top:8px">ยังแนบไฟล์ไม่ได้ (ระบบเชื่อมข้อมูลยังไม่พร้อม)</div>';
   h+=(UPL==="cf"||!UPL?errH():"")+'<div class="note">ไฟล์สัญญามีข้อมูลส่วนตัว ใครมีลิงก์หน้านี้อาจเปิดดูได้ แชร์ลิงก์เฉพาะคนที่จำเป็น</div></div>';
   return h}
 function cal(){
@@ -257,7 +268,7 @@ function render(){
       +'<details data-o="'+k+'"'+(OPEN[k]?' open':'')+'><summary>สลิปโอน</summary>'+slipH(k,m)+'</details></div>';
     }
   }
-  document.getElementById("view").innerHTML=h;head();cal();lockUI();
+  document.getElementById("view").innerHTML=h;head();cal();lockUI();hyd();
 }
 document.addEventListener("click",function(ev){
   var b=ev.target.closest("button");if(!b)return;
@@ -301,7 +312,7 @@ document.getElementById("reset").onclick=function(){
   else{this.dataset.s="1";this.textContent="กดอีกครั้งเพื่อยืนยัน (ข้อมูลของทุกคนจะหาย)"}
 };
 checkAuto();renderLock();render();
-(async function(){try{if(typeof claude==="undefined"||!claude.use)return;var a=await claude.use("assets");if(a){AS=a;var ae=document.activeElement;if(!(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")))render()}}catch(e){}})();
+if(FDB){AS={upload:function(b){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){var d=fr.result;if(d.length>950000)return rej(new Error("ไฟล์ใหญ่เกินไป (ควรไม่เกินราว 700 KB) ลองถ่ายรูปใหม่"));var id="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);FDB.doc("files/"+id).set({data:d,type:b.type||""}).then(function(){FC[id]=d;res({id:id,contentType:b.type||""})},function(e){rej(new Error("บันทึกไม่ได้ ตรวจกฎ Firebase"))})};fr.onerror=function(){rej(new Error("อ่านไฟล์ไม่ได้"))};fr.readAsDataURL(b)})},delete:function(id){delete FC[id];return FDB.doc("files/"+id).delete()}};render()}
 </script>
 </body>
 </html>
